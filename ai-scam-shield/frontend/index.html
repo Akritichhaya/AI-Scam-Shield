@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scam Shield: check before you click</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eaf0f5;--card:#fff;--ink:#0f1b2d;--mute:#52627a;--line:#d3dde8;--accent:#0f3d6e;--safe:#1a7f4b;--warn:#a96a00;--bad:#c0392b;--markbg:#ffe3a3;--markink:#3d2a00;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b121c;--card:#142031;--ink:#e8eef6;--mute:#9fb0c6;--line:#27384f;--accent:#7db4f0;--safe:#4cc98a;--warn:#f0b34a;--bad:#ff7a6b;--markbg:#5a4310;--markink:#ffe9b8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b121c;--card:#142031;--ink:#e8eef6;--mute:#9fb0c6;--line:#27384f;--accent:#7db4f0;--safe:#4cc98a;--warn:#f0b34a;--bad:#ff7a6b;--markbg:#5a4310;--markink:#ffe9b8;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Public Sans",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:28px 18px 48px}
+h1,h2,h3{font-family:"Bricolage Grotesque","Public Sans",system-ui,sans-serif;margin:0;line-height:1.1}
+h1{font-size:clamp(34px,6vw,56px);letter-spacing:-.02em}
+.sub{color:var(--mute);max-width:56ch;margin:10px 0 26px;font-size:17px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+label{font-weight:600;display:block;margin-bottom:8px}
+textarea{width:100%;min-height:210px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);color:var(--ink);font:inherit}
+textarea:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 12px}
+button.go{background:var(--accent);color:var(--card);border-color:var(--accent);font-weight:600;padding:10px 20px}
+.chip{font-size:14px;color:var(--mute)}
+.chip:hover{border-color:var(--accent);color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin:14px 0 0}
+.empty{color:var(--mute);padding:30px 6px;text-align:center}
+.verdict{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.score{font:700 64px/1 "Bricolage Grotesque",system-ui,sans-serif}
+.vlabel{font:600 22px/1.2 "Bricolage Grotesque",system-ui,sans-serif}
+.meter{position:relative;height:12px;border-radius:6px;margin:16px 0 6px;background:linear-gradient(90deg,var(--safe) 0 20%,var(--warn) 20% 50%,var(--bad) 50% 100%)}
+.needle{position:absolute;top:-6px;width:4px;height:24px;border-radius:2px;background:var(--ink);transition:left .6s ease;left:0}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+h3{font-size:18px;margin:22px 0 8px}
+.find{border-left:4px solid var(--warn);padding:2px 0 2px 12px;margin:0 0 14px}
+.find.hi{border-color:var(--bad)}
+.find b{display:block}
+.find span{color:var(--mute);font-size:15px}
+.seen{background:var(--bg);border-radius:10px;padding:12px;white-space:pre-wrap;word-break:break-word;font-size:15px}
+mark{background:var(--markbg);color:var(--markink);border-radius:3px;padding:0 2px}
+ul.do{margin:0;padding-left:20px}
+ul.do li{margin-bottom:6px}
+@media(prefers-reduced-motion:reduce){.needle{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Scam Shield</h1>
+<p class="sub">Paste a message, email or link. You get a risk score, the exact words that look suspicious, and what to do next.</p>
+<div class="grid">
+<section class="panel">
+<label for="inp">Message, email text or link</label>
+<textarea id="inp" placeholder="Paste the suspicious text here…"></textarea>
+<div class="row"><button class="go" id="go">Check for scams</button><button id="clr">Clear</button></div>
+<div class="row" aria-label="Try an example"><button class="chip" data-s="0">Bank KYC SMS</button><button class="chip" data-s="1">Prize message</button><button class="chip" data-s="2">Job offer</button><button class="chip" data-s="3">Normal message</button></div>
+<p class="note">Checks run in your browser. Nothing you paste is uploaded or stored.</p>
+</section>
+<section class="panel" id="out" aria-live="polite"><div class="empty">Your result appears here.</div></section>
+</div>
+</main>
+<script>
+var SAMPLES=[
+"URGENT: Dear customer, your SBI account will be blocked within 24 hours. Complete KYC now and share the OTP you receive: http://sbi-kyc-update.xyz/login",
+"Congratulations!! You have won a free iPhone 15 in our lottery. Pay a small processing fee of Rs 499 by UPI to claim your prize today. Click here: bit.ly/3xWin",
+"Work from home, earn Rs 5000 per day, no experience needed. Message me on Telegram and keep this confidential. Registration fee Rs 1000.",
+"Hi Akriti, the team meeting moved to 4 pm tomorrow. Agenda is in the shared doc: https://docs.google.com/document/d/abc123. See you there."];
+var SIG=[
+{t:"Pressure to act fast",w:15,r:/\b(urgent(ly)?|immediately|within \d+ (hours?|minutes?)|last chance|act now|expires? (today|soon)|final (notice|warning)|suspended|blocked|deactivated)\b/gi,y:"Scammers rush you so you do not stop to think or check."},
+{t:"Threat or fear",w:15,r:/\b(legal action|arrest|police|penalty|lawsuit|account will be (closed|blocked|suspended))\b/gi,y:"Threats are used to scare people into obeying without questions."},
+{t:"Asks for private codes or details",w:25,r:/\b(otp|one[- ]time (password|code)|password|pin|cvv|card number|aadhaar|net ?banking|verify your (account|identity|details)|confirm your (account|identity|details)|login details|kyc)\b/gi,y:"Real banks and companies never ask for OTPs, PINs or passwords by message.",k:"cred"},
+{t:"Asks for money or fees",w:20,r:/\b(gift cards?|crypto|bitcoin|wire transfer|western union|processing fee|registration fee|advance fee|send money|pay (a )?(small )?fee|upi)\b/gi,y:"Genuine prizes and jobs do not ask you to pay first. Gift cards and crypto cannot be traced or reversed.",k:"money"},
+{t:"Too-good-to-be-true offer",w:20,r:/\b(you (have )?won|winner|lottery|jackpot|free (iphone|gift|cash)|claim your (prize|reward|gift)|congratulations|cashback)\b/gi,y:"You cannot win a contest you never entered.",k:"prize"},
+{t:"Easy-money job pitch",w:15,r:/\b(work from home|earn (rs\.?|\$|₹)? ?\d+ ?(per|a) (day|hour)|part[- ]time job|no experience needed)\b/gi,y:"Fake job offers promise high pay for little work to collect fees or personal data.",k:"prize"},
+{t:"Pretends to be an organisation",w:10,r:/\b(bank|customer care|support team|tax (department|refund)|income tax|courier|delivery (failed|attempt)|customs|hr department|sbi|hdfc|icici|paytm)\b/gi,y:"Scammers copy trusted names. Check using the official website or app, not this message.",k:"imp"},
+{t:"Generic greeting",w:8,r:/\b(dear (customer|user|sir|madam|client)|valued (customer|member))\b/gi,y:"Real companies usually address you by name."},
+{t:"Moves you to a private chat",w:12,r:/\b(do not (tell|share)|keep (this )?confidential|whatsapp me|telegram|text me on)\b/gi,y:"Scammers move you away from places where they can be reported."},
+{t:"Pushes you to click",w:8,r:/\b(click (here|the link|below)|tap (here|the link)|open the attachment)\b/gi,y:"The link is usually where the trap is."},
+{t:"Shouting or heavy punctuation",w:6,r:/(!{2,}|\b[A-Z]{5,}\b(?:\s+[A-Z]{3,}\b)+)/g,y:"Hype and capital letters are used to create panic or excitement."}];
+var BR=["paypal","google","amazon","microsoft","apple","netflix","sbi","hdfc","icici","paytm","flipkart","facebook","instagram","whatsapp"];
+var BADTLD=/\.(xyz|top|click|tk|ml|ga|cf|gq|work|support|zip|icu|buzz|rest)$/;
+var SHORT=/^(bit\.ly|tinyurl\.com|t\.co|goo\.gl|is\.gd|cutt\.ly|rb\.gy|ow\.ly)$/;
+var URLRE=/(https?:\/\/[^\s<>"']+|\bwww\.[^\s<>"']+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|in|xyz|top|click|tk|ml|ga|cf|gq|work|support|zip|icu|buzz|co|io|me|ly|gl)\b(?:\/[^\s<>"']*)?)/gi;
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function urlChecks(raw,txt,idx){
+ var f=[],u=raw.replace(/[.,;:!?)]+$/,"");if(idx>0&&txt[idx-1]==="@")return f;
+ var scheme=/^https?:/i.test(u),p;try{p=new URL(scheme?u:"http://"+u)}catch(e){return f}
+ var h=p.hostname.toLowerCase(),L=h.split("."),reg=L.slice(-2).join("."),lab=L.slice(-2)[0]||"";
+ function add(t,w,y){f.push({t:t,w:w,y:y,s:u,url:1})}
+ if(/^\d{1,3}(\.\d{1,3}){3}$/.test(h))add("Link uses a raw IP address",25,"Real brands use their own domain name, not a number.");
+ if(SHORT.test(h))add("Shortened link hides the real destination",15,"You cannot see where it leads until you click.");
+ if(/@/.test(u.split("//").pop().split("/")[0]))add("Link contains an @ trick",20,"Text before the @ is ignored by the browser and used to disguise the real site.");
+ if(/xn--/.test(h))add("Link uses look-alike characters",20,"Special characters can imitate real brand names.");
+ if(BADTLD.test(h))add("Unusual domain ending",15,"Cheap endings like .xyz or .top are heavily used for scam sites.");
+ if((h.match(/-/g)||[]).length>=2)add("Many hyphens in the web address",10,"Scam sites stack words like secure-login-verify to look official.");
+ if(L.length>=4)add("Many sub-domains",10,"Long chains hide the real domain at the end.");
+ var norm=h.replace(/0/g,"o").replace(/1/g,"l").replace(/3/g,"e").replace(/5/g,"s").replace(/rn/g,"m");
+ BR.forEach(function(b){if(norm.indexOf(b)>-1&&lab!==b)add("Looks like "+b+" but is not "+b,30,"The real "+b+" site is "+b+".com. This address only imitates it.")});
+ if(/^http:/i.test(u))add("Not an encrypted (https) link",8,"Sites that ask for logins should always use https.");
+ if(u.length>75)add("Very long link",6,"Length is often used to bury the suspicious part.");
+ if(/(login|verify|secure|update|confirm|account|kyc)/i.test(h+p.pathname))add("Login or verify wording in the address",8,"Fake pages copy words like login, verify and update.");
+ return f}
+function analyse(txt){
+ var F=[],R=[],m;
+ SIG.forEach(function(s){var re=new RegExp(s.r.source,s.r.flags),hits=[];while((m=re.exec(txt))){hits.push(m[0]);R.push([m.index,m.index+m[0].length]);if(m.index===re.lastIndex)re.lastIndex++}
+  if(hits.length)F.push({t:s.t,w:s.w,y:s.y,k:s.k,s:hits.slice(0,3).join(", ")})});
+ var re2=new RegExp(URLRE.source,"gi");
+ while((m=re2.exec(txt))){urlChecks(m[0],txt,m.index).forEach(function(x){F.push(x)});R.push([m.index,m.index+m[0].length])}
+ var sum=F.reduce(function(a,x){return a+x.w},0),score=Math.min(100,Math.round(100*(1-Math.exp(-sum/45))));
+ return{F:F,R:R,score:score}}
+function hl(txt,R){R.sort(function(a,b){return a[0]-b[0]});var o="",i=0;
+ R.forEach(function(r){if(r[1]<=i)return;var a=Math.max(r[0],i);o+=esc(txt.slice(i,a))+"<mark>"+esc(txt.slice(a,r[1]))+"</mark>";i=r[1]});
+ return o+esc(txt.slice(i))}
+function run(){
+ var txt=document.getElementById("inp").value.trim(),out=document.getElementById("out");
+ if(!txt){out.innerHTML='<div class="empty">Paste a message or link first, then press Check for scams.</div>';return}
+ var a=analyse(txt),s=a.score,v,c;
+ if(s>=50){v="High risk: very likely a scam";c="var(--bad)"}else if(s>=20){v="Suspicious: be careful";c="var(--warn)"}else{v="Low risk: no strong warning signs";c="var(--safe)"}
+ var keys={};a.F.forEach(function(x){if(x.k)keys[x.k]=1;if(x.url)keys.url=1});
+ var d=[];
+ if(keys.cred)d.push("Never share an OTP, PIN, CVV or password. Real banks will not ask for them.");
+ if(keys.money||keys.prize)d.push("Do not pay any fee to receive a prize, job or refund.");
+ if(keys.url)d.push("Do not open the link. Type the official website address yourself or use the official app.");
+ if(keys.imp)d.push("Call the organisation on the number printed on your card or on its official website.");
+ if(s>=20)d.push("Do not reply, and do not forward the message to people you know.");
+ if(s>=50)d.push("Report it: call 1930 or visit cybercrime.gov.in if you are in India. If you already shared details or paid, contact your bank right away.");
+ if(s<20)d.push("Still verify anything that asks for money or personal details, using a channel you trust.");
+ var h='<div class="verdict"><div class="score" style="color:'+c+'">'+s+'</div><div class="vlabel" style="color:'+c+'">'+v+'</div></div>'+
+ '<div class="meter"><div class="needle" id="nd"></div></div><div class="scale"><span>Safe</span><span>Suspicious</span><span>Scam</span></div>';
+ h+='<h3>Why it looks this way</h3>';
+ if(!a.F.length)h+='<p class="find" style="border-color:var(--safe)"><span>We found none of the common scam patterns. This is not a guarantee, so stay careful with unexpected requests.</span></p>';
+ a.F.sort(function(x,y){return y.w-x.w}).forEach(function(x){h+='<div class="find'+(x.w>=20?" hi":"")+'"><b>'+esc(x.t)+'</b><span>'+esc(x.y)+(x.s?' Found: <i>'+esc(x.s.length>60?x.s.slice(0,57)+"…":x.s)+"</i>":"")+'</span></div>'});
+ h+='<h3>What to do</h3><ul class="do">'+d.map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+"</ul>";
+ h+='<h3>Your message, with warning signs marked</h3><div class="seen">'+hl(txt,a.R)+"</div>";
+ out.innerHTML=h;
+ aiExplain(txt,out);
+ requestAnimationFrame(function(){document.getElementById("nd").style.left="calc("+s+"% - 2px)"})}
+function aiExplain(txt,out){
+ var box=document.createElement("div");box.innerHTML='<h3>AI explanation</h3><p class="note" id="aiw">Asking Gemini…</p>';out.appendChild(box);
+ fetch("/api/explain",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:txt})})
+ .then(function(r){if(!r.ok)throw 0;return r.json()})
+ .then(function(j){box.innerHTML='<h3>AI explanation</h3><p>'+esc(j.summary||"")+'</p><ul class="do">'+(j.tactics||[]).map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+"</ul>"})
+ .catch(function(){box.remove()})}
+document.getElementById("go").onclick=run;
+document.getElementById("clr").onclick=function(){document.getElementById("inp").value="";document.getElementById("out").innerHTML='<div class="empty">Your result appears here.</div>'};
+Array.prototype.forEach.call(document.querySelectorAll(".chip"),function(b){b.onclick=function(){document.getElementById("inp").value=SAMPLES[+b.dataset.s];run()}});
+</script>
+</body>
+</html>
